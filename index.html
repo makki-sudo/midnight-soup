@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>深夜のスープ</title>
+<meta name="description" content="水平思考クイズ（ウミガメのスープ）を遊ぶゲーム。問題を読み、はい・いいえで答えられる質問をチャットで送ると、AIの出題者が「はい・いいえ・関係ありません」で答える。ひとりでも、部屋番号で仲間と同じ問題に挑むこともでき、ヒントは全員に共有され、リタイアは全員の同意で真相が開く。夜の海のような暗い画面に、ランプの琥珀色。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 夜更けの酒場で語られる奇妙な話。静かで、少し不穏。
+   IDEA: ランプひとつの卓に置かれた一杯のスープ。その湯気の向こうで、出題者が「はい」と「いいえ」だけを囁く。
+   PICTURE: 暗い卓上のスープ皿と立ちのぼる湯気、皿に映る甲羅の模様。
+   COLOUR and TYPE: 夜の海の黒緑、骨の白、ランプの琥珀。答えは青磁・錆・灰で色分け。Shippori Mincho B1 と Zen Kaku Gothic New。
+   LAYOUT: ロビーは絵と入口。対戦は問題カードを常に上に、下にチャット、最下部に入力欄。 */
+:root{color-scheme:dark;--bg:#060a0b;--panel:#0d1414;--panel2:#0a1010;--line:#1f2c2b;--ink:#e8e1d3;--dim:#8a938e;--amber:#d9a441;--amber2:#f3cf7e;--yes:#7fd0b6;--no:#e57361;--irr:#8b9592;--gold:#f3cf7e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.75 "Zen Kaku Gothic New",system-ui,sans-serif;background:radial-gradient(ellipse at 50% -20%,#16211f 0%,#070c0d 55%,#040707 100%) fixed;overflow-x:clip}
+h1,h2,h3,.mincho{font-family:"Shippori Mincho B1","Yu Mincho","Hiragino Mincho ProN",serif;font-weight:800}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--amber2);outline-offset:3px}
+.scr{display:none}.scr.on{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.lobby{max-width:1040px;margin:0 auto;padding:clamp(24px,5vw,56px) 18px 56px}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+@media(max-width:780px){.hero{grid-template-columns:minmax(0,1fr)}}
+.hero h1{margin:0;font-size:clamp(40px,7.5vw,68px);line-height:1.05;letter-spacing:.06em}
+.hero .en{display:block;font:600 clamp(13px,2vw,15px) Cinzel,serif;letter-spacing:.45em;color:var(--amber);margin-bottom:10px}
+.hero p{margin:18px 0 0;color:#bdb6a8;font-family:"Shippori Mincho B1",serif;font-weight:600;max-width:32em}
+.bowl{width:100%;max-width:460px;margin:0 auto;display:block}
+.steam path{fill:none;stroke:rgba(232,225,211,.22);stroke-width:3;stroke-linecap:round;animation:rise 6s ease-in-out infinite}
+.steam path:nth-child(2){animation-delay:2s}.steam path:nth-child(3){animation-delay:4s}
+@keyframes rise{0%{opacity:0;transform:translateY(16px)}30%{opacity:1}100%{opacity:0;transform:translateY(-34px)}}
+.lamp{animation:flick 7s infinite}
+@keyframes flick{0%,100%{opacity:1}46%{opacity:1}48%{opacity:.82}50%{opacity:1}72%{opacity:.9}}
+.gates{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:clamp(24px,4vw,40px)}
+@media(max-width:780px){.gates{grid-template-columns:minmax(0,1fr)}}
+.gate{background:linear-gradient(180deg,#101918,#0a0f0f);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.gate h2{margin:0 0 12px;font-size:20px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:420px){.row2{grid-template-columns:minmax(0,1fr)}}
+.fld{display:block;margin-bottom:12px;font-size:14px;color:var(--dim)}
+.fld input,.fld select{display:block;width:100%;margin-top:6px;min-height:48px;font-size:16px;padding:10px 14px;border-radius:10px;background:#060b0b;border:1px solid #29403c;color:var(--ink)}
+.fld select{appearance:none;background:#060b0b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23d9a441' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center}
+.btn{display:block;width:100%;min-height:52px;padding:10px 16px;border-radius:12px;cursor:pointer;font:800 17px/1.2 "Shippori Mincho B1",serif;letter-spacing:.12em;color:#1d1405;border:1px solid #f6d995;background:linear-gradient(180deg,#f3cf7e,#d9a441 55%,#9b6d1f);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 0 #4d360d,0 10px 22px rgba(0,0,0,.45);transition:transform .08s,box-shadow .08s,filter .2s}
+.btn:active{transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 1px 0 #4d360d}
+.btn:disabled{filter:grayscale(.8) brightness(.5);cursor:default}
+.btn.dk{color:var(--amber2);border-color:#3a4d48;background:linear-gradient(180deg,#152120,#0b1212);box-shadow:inset 0 1px 0 rgba(243,207,126,.08),0 4px 0 #020303,0 10px 22px rgba(0,0,0,.45)}
+.btn+.btn{margin-top:10px}
+.join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:10px}
+.join input{min-height:52px;border-radius:12px;background:#060b0b;border:1px solid #29403c;padding:8px 14px;font:800 22px Cinzel,serif;letter-spacing:.3em;text-align:center}
+.join .btn{width:auto;padding:0 20px}
+.note{font-size:13.5px;color:var(--dim);margin:10px 0 0}
+.note.warn{color:#e6a08f}
+.stat{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.stat span{font-size:13px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:3px 12px}
+.rules{margin-top:22px;border:1px solid var(--line);border-radius:14px;padding:2px 20px;background:#080e0e}
+.rules summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font:800 17px "Shippori Mincho B1",serif;color:var(--amber2)}
+.rules li{margin:6px 0;color:#c9c2b4}
+</style>
+<section class="scr on" id="lobby"><div class="lobby">
+  <div class="hero">
+    <div>
+      <h1><span class="en">MIDNIGHT SOUP</span>深夜のスープ</h1>
+      <p>男はスープを一口飲み、その夜、命を絶った。──なぜ？ 出題者が答えるのは「はい」「いいえ」「関係ありません」だけ。問いを重ねて、湯気の向こうの真相をすくい上げろ。</p>
+    </div>
+    <svg class="bowl" viewBox="0 0 460 330" role="img" aria-label="ランプに照らされたスープ皿">
+      <defs>
+        <radialGradient id="lg" cx="50%" cy="30%" r="70%"><stop offset="0" stop-color="#d9a441" stop-opacity=".35"/><stop offset="1" stop-color="#d9a441" stop-opacity="0"/></radialGradient>
+        <radialGradient id="sp" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#5a3a17"/><stop offset=".7" stop-color="#2c1c0b"/><stop offset="1" stop-color="#160d05"/></radialGradient>
+        <linearGradient id="bw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9e2d2"/><stop offset="1" stop-color="#8f877a"/></linearGradient>
+        <pattern id="hx" width="26" height="22" patternUnits="userSpaceOnUse"><path d="M6.5 0h13l6.5 11-6.5 11h-13L0 11z" fill="none" stroke="#d9a441" stroke-opacity=".28" stroke-width="1.2"/></pattern>
+      </defs>
+      <ellipse class="lamp" cx="230" cy="175" rx="225" ry="160" fill="url(#lg)"/>
+      <ellipse cx="230" cy="286" rx="190" ry="28" fill="#000" opacity=".55"/>
+      <path d="M60 196 Q70 292 230 296 Q390 292 400 196 Z" fill="url(#bw)"/>
+      <path d="M86 214 Q110 276 230 280 Q350 276 374 214" fill="none" stroke="#5f584d" stroke-opacity=".5" stroke-width="2"/>
+      <ellipse cx="230" cy="196" rx="170" ry="42" fill="#f3ede0"/>
+      <ellipse cx="230" cy="200" rx="150" ry="33" fill="url(#sp)"/>
+      <ellipse cx="230" cy="200" rx="150" ry="33" fill="url(#hx)"/>
+      <ellipse cx="190" cy="192" rx="40" ry="6" fill="#f3cf7e" opacity=".18"/>
+      <path d="M352 120 L402 236" stroke="#b9b1a1" stroke-width="9" stroke-linecap="round"/>
+      <ellipse cx="346" cy="108" rx="16" ry="26" transform="rotate(-24 346 108)" fill="#cfc7b6"/>
+      <g class="steam"><path d="M180 170 C160 140 200 120 182 88"/><path d="M232 166 C214 132 254 112 236 74"/><path d="M282 170 C262 140 302 122 286 92"/></g>
+    </svg>
+  </div>
+  <div class="gates">
+    <div class="gate">
+      <h2>卓につく</h2>
+      <div class="row2">
+        <label class="fld">あなたの名前<input id="nick" maxlength="12" placeholder="名無しの客" autocomplete="nickname"></label>
+        <label class="fld">難易度<select id="diff"><option value="0">おまかせ</option><option value="1">初級</option><option value="2">中級</option><option value="3">上級</option></select></label>
+      </div>
+      <label class="fld">問題の出どころ<select id="src"><option value="bank">問題集から</option><option value="mix">問題集とAIの新作をまぜる</option><option value="ai">AIの新作だけ</option></select></label>
+      <button class="btn" id="solo">ひとりで遊ぶ</button>
+      <p class="note" id="aiNote"></p>
+      <div class="stat" id="stat"></div>
+    </div>
+    <div class="gate">
+      <h2>仲間と遊ぶ</h2>
+      <button class="btn dk" id="mk">部屋を作る</button>
+      <div class="join"><input id="code" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="部屋番号"><button class="btn dk" id="jn">入る</button></div>
+      <p class="note" id="roomNote">部屋を作ると4桁の番号が出ます。仲間はこのページのURLを開き、その番号で入ります。登録は何もいりません。</p>
+    </div>
+  </div>
+  <details class="rules">
+    <summary>遊び方</summary>
+    <ul>
+      <li>問題文を読み、「はい」か「いいえ」で答えられる質問を送る。AIの出題者が「はい」「いいえ」「関係ありません」で答える。</li>
+      <li>真相の核心に近い質問には「いい質問」の印がつく。</li>
+      <li>分かったと思ったら「解答する」で推理を送る。要点がそろえば正解。</li>
+      <li>ヒントは1問に3つまで。開いたヒントは部屋の全員に見える。</li>
+      <li>部屋では、全員がリタイアに賛成すると真相が開く。</li>
+      <li>一度出た問題は、同じブラウザ（部屋ならその部屋）では出ないようにしている。問題集を使い切るとAIが新作を作る。</li>
+      <li>部屋は作った人の画面が親になる。作った人がページを閉じると部屋も閉じる。</li>
+      <li>AIの答えは自動の判定なので、まれに食い違うことがある。そのときは聞き方を変えてみよう。</li>
+    </ul>
+  </details>
+</div></section>
+
+<style>
+.game{max-width:1180px;margin:0 auto;padding:0 14px}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;background:linear-gradient(#060a0b 70%,rgba(6,10,11,0));flex-wrap:wrap}
+.top .t{font:800 18px "Shippori Mincho B1",serif;letter-spacing:.08em}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:3px 12px;color:var(--dim);background:#0a1111}
+button.chip{cursor:pointer;font:inherit;font-size:13px}
+.chip b{color:var(--amber2);font:800 14px Cinzel,serif;letter-spacing:.15em}
+.lk{background:none;border:0;color:var(--dim);text-decoration:underline;cursor:pointer;min-height:40px;font-size:14px}
+.lay{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.25fr);gap:20px;align-items:start}
+@media(max-width:860px){.lay{grid-template-columns:minmax(0,1fr)}}
+.prob{position:sticky;top:60px;background:linear-gradient(180deg,#121c1b,#0a1010);border:1px solid #2a3c39;border-radius:16px;padding:18px 20px;box-shadow:inset 0 1px 0 rgba(243,207,126,.06),0 18px 40px rgba(0,0,0,.5);max-height:calc(100vh - 80px);overflow:auto}
+@media(max-width:860px){.prob{position:relative;top:0;max-height:none}.prob.fold .body{display:none}}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ph h2{margin:0;font-size:clamp(20px,3vw,24px)}
+.dch{font-size:12.5px;font-weight:700;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.d1{background:#173a31;color:#9fe0c8}.d2{background:#3a3012;color:#f3cf7e}.d3{background:#3d1712;color:#f29a8a}.dai{background:#1c2340;color:#aab8f3}
+.qtext{margin:12px 0 0;font:600 17px/1.95 "Shippori Mincho B1",serif;color:#efe8da}
+.fold-b{display:none;margin-left:auto}
+@media(max-width:860px){.fold-b{display:inline-block}}
+.hints{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.hints h3{margin:0 0 6px;font-size:15px;color:var(--amber2)}
+.hints ol{margin:0;padding-left:1.4em;color:#d8d0c0}
+.hints li{margin:4px 0}
+.hints .none{color:var(--dim);font-size:14px}
+.truth{margin-top:16px;border:1px solid #6b5225;border-radius:12px;padding:12px 14px;background:#140f07}
+.truth h3{margin:0 0 6px;color:var(--amber2);font-size:16px}
+.truth p{margin:0;font-family:"Shippori Mincho B1",serif;font-weight:600}
+.acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:16px}
+.acts .btn{min-height:46px;font-size:15px;letter-spacing:.06em}
+.mem{margin-top:12px;font-size:13px;color:var(--dim)}
+.mem span{display:inline-block;margin:2px 6px 2px 0;padding:1px 10px;border:1px solid var(--line);border-radius:999px}
+.mem span.v{border-color:#7a3a30;color:#f29a8a}
+</style>
+<section class="scr" id="game"><div class="game">
+  <div class="top">
+    <div class="t">深夜のスープ</div>
+    <div class="chips"><button class="chip" id="roomChip" hidden title="番号をコピー">部屋 <b id="roomCode"></b></button><span class="chip" id="qCount">質問 0</span><button class="lk" id="leave">ロビーへ</button></div>
+  </div>
+  <div class="lay">
+    <div class="prob" id="prob">
+      <div class="ph"><h2 id="pTitle">…</h2><span class="dch" id="pDiff"></span><button class="lk fold-b" id="fold">たたむ</button></div>
+      <div class="body">
+        <p class="qtext" id="pQ"></p>
+        <div class="hints"><h3>ヒント</h3><div id="hintList"><div class="none">まだ開いていない。</div></div></div>
+        <div class="truth" id="truth" hidden><h3>真相</h3><p id="truthT"></p></div>
+        <div class="acts"><button class="btn dk" id="hintB">ヒントを開く</button><button class="btn dk" id="retB">リタイア</button></div>
+        <div class="mem" id="mem"></div>
+      </div>
+    </div>
+
+<style>
+.chat{display:flex;flex-direction:column;min-height:calc(100vh - 80px)}
+.log{flex:1;display:flex;flex-direction:column;gap:12px;padding:6px 0 18px}
+.empty{color:var(--dim);text-align:center;padding:30px 10px;font-family:"Shippori Mincho B1",serif}
+.m{max-width:88%;align-self:flex-start;animation:pop .25s ease-out}
+.m.me{align-self:flex-end;text-align:right}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}}
+.m .w{font-size:12.5px;color:var(--dim);margin:0 4px 3px}
+.m .w b{color:var(--amber);font-weight:700}
+.m .b{display:inline-block;text-align:left;padding:10px 14px;border-radius:14px;background:#111b1a;border:1px solid #223230;white-space:pre-wrap;overflow-wrap:anywhere}
+.m.me .b{background:#1a1f15;border-color:#3a3a22}
+.m.g .b{border-color:#6b5225;background:#16110a}
+.m .a{display:block;margin-top:6px}
+.m .a span{display:inline-block;padding:3px 14px;border-radius:999px;font:800 15px "Shippori Mincho B1",serif;letter-spacing:.08em}
+.a .yes{background:#123a30;color:var(--yes);border:1px solid #2c6b59}
+.a .no{background:#3a1712;color:var(--no);border:1px solid #6b2c22}
+.a .irrelevant{background:#1a2121;color:var(--irr);border:1px solid #2f3a39}
+.a .invalid,.a .error{background:#1a1d24;color:#9fa8c0;border:1px solid #2f3546;font-weight:600;font-size:13.5px;font-family:"Zen Kaku Gothic New"}
+.a .pending{color:var(--dim);font-weight:600;font-family:"Zen Kaku Gothic New";font-size:14px;animation:bl 1.2s infinite}
+@keyframes bl{50%{opacity:.4}}
+.a .correct{background:linear-gradient(180deg,#f3cf7e,#b98a2f);color:#1d1405}
+.a .close{background:#3a3012;color:var(--amber2);border:1px solid #6b5225}
+.a .wrong{background:#3a1712;color:var(--no);border:1px solid #6b2c22}
+.a .good{margin-left:6px;font:700 12px "Zen Kaku Gothic New";color:var(--amber2);border:1px solid #6b5225;padding:2px 8px;border-radius:999px;background:none}
+.sys{align-self:center;font-size:13.5px;color:var(--amber2);border:1px dashed #4b3d1d;border-radius:999px;padding:4px 14px;text-align:center}
+.inbar{position:sticky;bottom:0;padding:10px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(rgba(6,10,11,0),#060a0b 28%)}
+.inwrap{background:#0d1515;border:1px solid #2a3c39;border-radius:16px;padding:10px;box-shadow:0 -10px 30px rgba(0,0,0,.5)}
+.inwrap textarea{width:100%;resize:none;min-height:48px;max-height:140px;border:0;background:transparent;color:var(--ink);font-size:16px;padding:6px 8px;outline:none}
+.sendr{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.sendr .hint{margin-right:auto;font-size:12.5px;color:var(--dim)}
+.sendr .btn{width:auto;min-height:44px;padding:0 18px;font-size:15px;letter-spacing:.08em}
+</style>
+    <div class="chat">
+      <div class="log" id="log" aria-live="polite"><div class="empty" id="empty">はい・いいえで答えられる質問から始めよう。<br>たとえば「男は一人で店に来ましたか？」</div></div>
+      <div class="inbar"><div class="inwrap">
+        <textarea id="inp" rows="2" maxlength="200" placeholder="質問を入力（例：男は以前にもスープを飲んだことがありますか？）"></textarea>
+        <div class="sendr"><span class="hint" id="inHint">Enterで質問を送信</span><button class="btn dk" id="ansB">解答する</button><button class="btn" id="askB">質問する</button></div>
+      </div></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.ov{position:fixed;inset:0;z-index:30;display:none;place-items:center;padding:18px;background:rgba(3,6,6,.88);overflow-y:auto}
+.ov.on{display:grid;animation:fi .35s ease-out}
+@keyframes fi{from{opacity:0}}
+.card{width:min(560px,100%);background:linear-gradient(180deg,#131d1c,#090e0e);border:1px solid #3b4f4a;border-radius:20px;padding:clamp(22px,5vw,34px);box-shadow:0 30px 80px rgba(0,0,0,.7)}
+.card .k{font:600 13px Cinzel,serif;letter-spacing:.4em;color:var(--amber)}
+.card h2{margin:6px 0 4px;font-size:clamp(34px,8vw,48px);letter-spacing:.12em}
+.card.win h2{color:var(--gold);text-shadow:0 0 30px rgba(243,207,126,.5);animation:zoom .6s cubic-bezier(.3,1.5,.5,1)}
+@keyframes zoom{from{transform:scale(1.6);opacity:0}}
+.card .by{color:var(--dim);margin:0 0 14px}
+.card .tt{font:800 18px "Shippori Mincho B1",serif;color:var(--amber2);margin:0 0 6px}
+.card .ans{margin:0 0 20px;font:600 16.5px/1.95 "Shippori Mincho B1",serif}
+.card .row{display:flex;gap:10px;flex-wrap:wrap}.card .row .btn{flex:1 1 180px;margin:0}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:40;background:#141d1c;border:1px solid #3b4f4a;color:var(--amber2);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+.busy{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(3,6,6,.8)}
+.busy.on{display:grid}
+.busy div{font:800 20px "Shippori Mincho B1",serif;color:var(--amber2);letter-spacing:.1em;animation:bl 1.4s infinite;text-align:center;padding:20px}
+</style>
+<div class="ov" id="endOv" role="dialog" aria-modal="true" aria-labelledby="endH">
+  <div class="card" id="endCard">
+    <div class="k" id="endK">SOLVED</div>
+    <h2 id="endH">正解</h2>
+    <p class="by" id="endBy"></p>
+    <p class="tt" id="endT"></p>
+    <p class="ans" id="endA"></p>
+    <div class="row"><button class="btn" id="nextB">次の問題へ</button><button class="btn dk" id="closeB">振り返る</button></div>
+  </div>
+</div>
+<div class="ov" id="dcOv" role="dialog" aria-modal="true" aria-labelledby="dcH">
+  <div class="card"><div class="k">CLOSED</div><h2 id="dcH" style="font-size:clamp(26px,6vw,34px)">卓が片付けられた</h2><p class="ans" id="dcP">部屋との接続が切れました。</p><div class="row"><button class="btn" id="dcB">ロビーに戻る</button></div></div>
+</div>
+<div class="busy" id="busy"><div id="busyT">次の一杯を用意しています…</div></div>
+<div class="toast" id="toast"></div>
+
+<script type="application/json" id="bank">[{"id":"c01","d":3,"t":"ウミガメのスープ","q":"ある男が海辺のレストランで「ウミガメのスープ」を注文した。一口飲んだ男はシェフを呼び、「これは本当にウミガメのスープですか」と尋ねた。シェフが「間違いありません」と答えると、男は店を出て、その夜自ら命を絶った。なぜか。","a":"男は昔、船で遭難したことがある。食料が尽き、仲間の何人かが死んだ。生き残った仲間は弱った男に「ウミガメのスープだ」と言ってスープを飲ませ、男はそれで生き延びた。今日、本物のウミガメのスープを飲んで、あのときの味とまったく違うと気付いた。あのとき飲まされたのは、死んだ仲間の肉で作ったスープだったと悟り、絶望して命を絶った。","k":["男は過去に遭難したことがある","そのとき「ウミガメのスープ」と言われて飲んだものがあった","それは死んだ仲間の肉（人肉）だった","本物の味が違ったことで真相に気付いた"],"h":["男がウミガメのスープを飲むのは、これが初めてではない。","男は昔、海でとても過酷な体験をした。","あのとき「ウミガメ」だと言われた肉の正体を考えてみよう。"]},{"id":"c02","d":2,"t":"十階の住人","q":"マンションの10階に住む男は、朝はエレベーターで1階まで降りる。ところが帰りはいつも7階でエレベーターを降り、残りは階段を使う。ただし雨の日と、ほかの住人が一緒に乗っているときは、10階まで直接上がる。なぜか。","a":"男はとても背が低く、エレベーターのボタンは7階までしか手が届かない。雨の日は持っている傘の先で10階のボタンを押せる。ほかの住人がいれば押してもらえる。","k":["男は背が低い","10階のボタンに手が届かない","雨の日は傘で、人がいれば頼んで押せる"],"h":["男が階段を好んでいるわけではない。","問題はエレベーターの中にある。","男の体のことを考えてみよう。雨の日に男が持っているものは？"]},{"id":"c03","d":2,"t":"水と銃","q":"男がバーに入り、店主に「水を一杯ください」と頼んだ。店主はいきなりカウンターの下から銃を取り出し、男に突きつけた。男は「ありがとう」と言って、水も飲まずに満足して帰っていった。なぜか。","a":"男はしゃっくりが止まらず困っていて、水を飲んで止めようとした。店主はそれを察して、銃を突きつけて驚かせた。驚いた拍子にしゃっくりが止まったので、男は礼を言って帰った。","k":["男はしゃっくりをしていた","店主は驚かせるために銃を向けた","驚いてしゃっくりが止まった"],"h":["男は喉が渇いていたわけではない。","男はある体の症状に困っていた。","その症状は、驚くと止まると言われている。"]},{"id":"c04","d":3,"t":"砂漠のマッチ","q":"見渡す限りの砂漠の真ん中で、服を着ていない男が死んでいた。周りに足跡はない。男の手には、折れたマッチ棒が一本握られていた。何があったのか。","a":"男は仲間と熱気球で砂漠を横断していた。途中で気球の高度が下がり始め、荷物も服も捨てて軽くしたが足りなかった。誰か一人が飛び降りるしかなくなり、マッチ棒でくじを引いた。折れた短いマッチを引いたのがこの男で、彼は気球から飛び降りた。","k":["男は熱気球（空を飛ぶ乗り物）に乗っていた","重さを減らすため服も捨てた","誰が飛び降りるかをマッチのくじで決め、男が当たった"],"h":["男は歩いてここに来たのではない。","男は空から来た。","マッチは火をつけるためではなく、何かを決めるために使われた。"]},{"id":"c05","d":2,"t":"水たまりの部屋","q":"がらんとした倉庫の天井の梁から、男が首を吊って死んでいた。足は床からかなり離れているのに、踏み台や椅子はどこにもない。床には大きな水たまりがあるだけだった。どうやって首を吊ったのか。","a":"男は大きな氷の塊を踏み台にして首を吊った。時間がたって氷が溶け、水たまりだけが残った。","k":["踏み台は氷の塊だった","氷が溶けて水たまりになった"],"h":["踏み台は確かに存在した。","踏み台は今もそこにある。形を変えて。","水たまりは何からできたのだろう。"]},{"id":"c06","d":2,"t":"草原の包み","q":"広い草原の真ん中で、男がうつぶせに倒れて死んでいた。そばには、まだ開けられていない包みが一つ落ちている。男はなぜ死んだのか。","a":"男はスカイダイビングをしていた。包みは開かなかったパラシュートで、男はそのまま地面に落ちて死んだ。","k":["男は空から落ちてきた","包みはパラシュートで、開かなかった"],"h":["男は歩いて草原に来たのではない。","包みが開いていれば、男は助かった。","男は高いところから来た。"]},{"id":"c07","d":1,"t":"外科医の言葉","q":"父と息子が交通事故にあった。父はその場で亡くなり、息子は病院に運ばれた。手術室に入ってきた外科医は息子を見て「この子は手術できない。私の息子だから」と言った。どういうことか。","a":"外科医は少年の母親だった。","k":["外科医は母親だった"],"h":["外科医は嘘をついていない。","亡くなった父は、本当の父親だった。","外科医は男性だと決めつけていないだろうか。"]},{"id":"c08","d":1,"t":"双子ではない二人","q":"二人の少年は、同じ両親から、同じ年の同じ日に生まれた。顔もそっくりだ。それなのに二人は双子ではない。どういうことか。","a":"二人は三つ子（またはそれ以上）のうちの二人だった。","k":["三つ子以上の兄弟のうちの二人"],"h":["二人の出生記録に間違いはない。","兄弟は二人だけとは限らない。","双子より多い場合を考えてみよう。"]},{"id":"c09","d":1,"t":"床の上の二つの死","q":"部屋の床に、ロミオとジュリエットが死んで横たわっていた。周りには水がこぼれ、ガラスの破片が散らばっている。窓は開いていて、そばで猫が寝ていた。何があったのか。","a":"ロミオとジュリエットは金魚だった。猫が金魚鉢を棚から落とし、鉢が割れて水がこぼれ、二匹は死んだ。","k":["ロミオとジュリエットは金魚（魚）だった","金魚鉢が落ちて割れた"],"h":["ロミオとジュリエットは人間ではない。","ガラスの破片は、二匹が住んでいた場所のものだ。","猫は犯人かもしれない。"]},{"id":"c10","d":2,"t":"消した明かり","q":"ある晩、男は明かりを消して眠った。翌朝ニュースを見た男は、自分のせいだと頭を抱えた。何があったのか。","a":"男は灯台守だった。灯台の明かりを消して寝てしまったため、夜の海で船が岩に乗り上げて事故が起きた。","k":["男は灯台守（灯台の明かり）","明かりが消えて船が事故を起こした"],"h":["男が消したのは、家の電気ではない。","その明かりは、遠くにいる人のためのものだった。","男の仕事場は海のそばにある。"]},{"id":"c11","d":1,"t":"真夜中の電話","q":"ホテルに泊まった男はなかなか眠れなかった。男はある番号に電話をかけ、相手が出ると何も言わずに切った。そしてすぐにぐっすり眠った。なぜか。","a":"隣の部屋の客のいびきがうるさくて眠れなかった。隣の部屋に電話をかけて相手を起こし、いびきが止まったすきに眠った。","k":["隣の部屋のいびきがうるさかった","電話で起こしていびきを止めた"],"h":["男が眠れなかったのは、男のせいではない。","眠れない原因は音だった。","電話の相手は近くにいた。"]},{"id":"c12","d":1,"t":"五局のチェス","q":"二人の男がチェスを五局指した。引き分けは一局もなかったのに、二人ともそれぞれ三勝した。どういうことか。","a":"二人は互いに対戦していたのではなく、それぞれ別の相手とチェスを指していた。","k":["二人は互いに対戦していない（別々の相手と指した）"],"h":["数の計算は合っている。","二人の関係を思い込んでいないか。","二人の向かいに座っていたのは誰だろう。"]},{"id":"c13","d":1,"t":"マスクの男たち","q":"男は家を出て、左に三回曲がった。家に戻ってくると、マスクをつけた男が二人、男を待ち構えていた。いったい何が起きているのか。","a":"男は野球の試合中の打者（走者）で、塁を回ってホームベースに帰ってきた。マスクの男たちはキャッチャーと審判だった。","k":["野球の試合だった","家はホームベース","マスクの男はキャッチャーと審判"],"h":["誰も危険な目にはあっていない。","これは試合の一場面だ。","「家」は建物ではない。"]},{"id":"c14","d":2,"t":"残されたテープ","q":"男が拳銃を手に死んでいた。机のレコーダーの再生ボタンを押すと「もう生きていけない」という男の声と、一発の銃声が流れた。刑事はすぐに「これは殺人だ」と断言した。なぜか。","a":"再生ボタンを押しただけで、すぐに録音の最初から声が流れた。つまりテープは録音後に巻き戻されていた。録音の最後で自殺した本人には巻き戻すことができない。だから別の誰かがその場にいた。","k":["テープが最初まで巻き戻されていた","死んだ本人には巻き戻せない","別の人物がいた"],"h":["声は確かに男本人のものだった。","刑事が気にしたのは、声の内容ではない。","テープを最初から再生できたのはなぜだろう。"]},{"id":"c15","d":3,"t":"葬式の人","q":"母親の葬式で、女は参列していた見知らぬ男に一目惚れした。名前も連絡先も聞けないまま葬式は終わった。数日後、女は自分の姉を殺した。なぜか。","a":"また葬式を開けば、あの男がもう一度参列するかもしれないと考えたから。","k":["もう一度葬式を開けば男に会えると考えた"],"h":["姉とのあいだに争いや恨みはなかった。","女の目的は、あの男だった。","あの男に会えた場所はどこだっただろう。"]},{"id":"c16","d":1,"t":"ライトのない車","q":"全身黒い服の男が、街灯ひとつない田舎道の真ん中を歩いていた。そこへライトを点けていない黒い車が走ってきたが、車はちゃんと男の手前で止まった。なぜか。","a":"昼間だったから。","k":["昼間（明るい時間）だった"],"h":["運転手に特別な力はない。","暗いとは一言も書かれていない。","時間帯を考えてみよう。"]},{"id":"c17","d":1,"t":"一日に三度の結婚","q":"ある女性は、一日のうちに三人の男性と結婚した。誰とも離婚しておらず、法律にも違反していない。どういうことか。","a":"女性は牧師（式を執り行う人）で、三組の結婚式を挙げた。","k":["女性は式を執り行う人（牧師・神父など）だった"],"h":["女性自身が花嫁になったわけではない。","女性は結婚式で大事な役割をしている。","「結婚させた」と考えてみよう。"]},{"id":"c18","d":1,"t":"庭の落とし物","q":"冬の終わり、庭の真ん中に石炭のかけらが二つ、人参が一本、マフラーが一本落ちていた。誰もそこに置いていないという。なぜそこにあるのか。","a":"雪だるまが溶けて、目の石炭、鼻の人参、首のマフラーだけが残った。","k":["雪だるまが溶けた"],"h":["それらは最初、地面の上にはなかった。","季節が大事だ。","子どもたちが冬に作ったものを思い出そう。"]},{"id":"c19","d":1,"t":"抜けないトラック","q":"大きなトラックがトンネルの入り口で天井につかえ、前にも後ろにも動けなくなった。大人たちが頭を抱えていると、通りがかった少年の一言で、トラックはあっさりトンネルを抜けた。少年は何と言ったのか。","a":"「タイヤの空気を少し抜けばいい」。タイヤの空気を抜くと車高が下がり、天井に当たらなくなった。","k":["タイヤの空気を抜いた","車高が下がった"],"h":["トンネルも荷物も壊していない。","トラックの高さを少しだけ下げればいい。","トラックの足元を見てみよう。"]},{"id":"c20","d":1,"t":"ホテルの前で破産","q":"男は自分の車をホテルの前まで押していった。そこで男は、自分が破産したことを知った。なぜか。","a":"男はボードゲームのモノポリーをしていた。自分の車の駒を進めたら、ホテルが建っている高額なマスに止まり、払えずに破産した。","k":["ボードゲーム（モノポリー）だった","車は駒、ホテルはマス目"],"h":["男は誰にも会っていない。","車は本物ではない。","テーブルの上で起きていることだ。"]},{"id":"c21","d":1,"t":"パラシュートなし","q":"男はパラシュートをつけずに飛行機から飛び降りたが、かすり傷ひとつ負わなかった。なぜか。","a":"飛行機は地上に止まっていたから。","k":["飛行機は地上に止まっていた"],"h":["男は特別な訓練を受けていない。","飛行機が飛んでいたとは書いていない。","飛行機はどこにあった？"]},{"id":"c22","d":2,"t":"撃って、沈めて、吊るす","q":"女は夫を撃ち、水の中に五分間沈め、それから吊るした。その晩、二人は仲良くレストランで食事をした。どういうことか。","a":"女は写真家で、夫の写真を撮った（撃った＝シュート）。フィルムを現像液に浸し、乾かすために吊るした。","k":["女は写真を撮った（撃つ＝撮影）","現像して乾かすために吊るした"],"h":["夫はまったく傷ついていない。","「撃つ」には別の意味がある。","昔のカメラと暗室を思い浮かべよう。"]},{"id":"c23","d":2,"t":"パーティのパンチ","q":"パーティで、女はパンチ（飲み物）を一杯飲んで早めに帰った。その後、同じパンチを飲んだ客が次々に倒れ、亡くなった。女はなぜ無事だったのか。","a":"毒は氷の中に仕込まれていた。女が早く飲んだときは氷がまだ溶けておらず、毒がパンチに混ざっていなかった。","k":["毒は氷に入っていた","女が飲んだときは氷が溶けていなかった"],"h":["女は解毒剤を飲んでいない。","時間がたつと変わるものが、飲み物の中にあった。","パンチの器に浮かんでいたものは？"]},{"id":"c24","d":2,"t":"山奥の小屋","q":"雪深い山の中で、細長い小屋が見つかった。中には何人もの遺体が座ったままの姿で並んでいた。争った跡も病気の跡もない。何があったのか。","a":"小屋に見えたのは、墜落した飛行機の胴体だった。乗客たちは座席に座ったまま亡くなっていた。","k":["小屋は墜落した飛行機（の胴体）だった","乗客が座席で亡くなっていた"],"h":["この小屋は、もともと山にあったものではない。","遺体は全員、座席に座っていた。","小屋は空からやってきた。"]},{"id":"c25","d":3,"t":"これくらいの魚","q":"男が電話ボックスの中で死んでいた。ガラスが割れていて、男の腕から血が流れていた。男は誰かに襲われたわけではない。何があったのか。","a":"男は釣り好きで、大物を釣った自慢を電話で友人にしていた。「これくらいの大きさだった」と両腕を思い切り広げたとき、腕がガラスを突き破り、深く切って大量に出血した。","k":["男は釣った魚の大きさを伝えようとしていた","両腕を広げてガラスを割った","腕を切って出血した"],"h":["男は興奮して話していた。","ガラスを割ったのは男自身だ。","人が「これくらいの大きさ」を伝えるとき、どんな動きをする？"]},{"id":"c26","d":3,"t":"音楽が止まった","q":"音楽が止まった。そして、女は死んだ。何があったのか。","a":"女はサーカスの綱渡り芸人で、目隠しをして綱を渡っていた。音楽が止まるのは綱の終わりにたどり着いた合図だと決めていた。ところが途中で機械の故障で音楽が止まり、女は渡り終えたと思って足を踏み出し、落ちて死んだ。","k":["女は目隠しで綱渡りをしていた","音楽が止まる＝渡り終えた合図だった","途中で音楽が止まり、足を踏み外した"],"h":["女は高いところにいた。","女は目が見えない状態だった。","音楽は女にとって合図だった。"]},{"id":"c27","d":1,"t":"濡れない髪","q":"男は傘も帽子もなしに大雨の中を歩いた。服はびしょ濡れになったのに、髪は一本も濡れなかった。なぜか。","a":"男は髪の毛がなかった（はげていた）から。","k":["男には髪がなかった"],"h":["何も頭にかぶっていない。","髪について、前提を疑おう。","濡れる髪があったのだろうか。"]},{"id":"c28","d":1,"t":"二十階から落ちた男","q":"窓拭きの男が、高層ビルの20階の窓から落ちた。しかし、かすり傷ひとつなかった。なぜか。","a":"男は室内側で窓を拭いていて、部屋の中の床に落ちたから。","k":["部屋の内側に落ちた"],"h":["男は命綱をつけていない。","下にクッションがあったわけでもない。","窓のどちら側にいたのだろう。"]},{"id":"c29","d":1,"t":"八日間眠らない","q":"男は八日間まったく眠らなかった。それでも少しも疲れていない。なぜか。","a":"男は夜にしっかり寝ていた。昼間に眠らなかっただけ。","k":["夜に寝ていた（昼に寝なかっただけ）"],"h":["男は特殊な体質ではない。","言葉の取り方を変えてみよう。","「眠らなかった」のはいつのことだろう。"]},{"id":"c30","d":2,"t":"凍ったプール","q":"男はホテルの屋上プールに勢いよく飛び込み、亡くなった。プールには水がいっぱいに入っていた。何があったのか。","a":"真冬で、プールの水が表面まで凍っていた。男は酔っていて、氷だと気付かずに飛び込んだ。","k":["プールの水が凍っていた"],"h":["プールには確かに水があった。","季節が関係している。","水は、いつも液体とは限らない。"]},{"id":"o01","d":1,"t":"向かいの明かり","q":"男は毎晩、向かいの家の窓の明かりが消えるのを見届けてから眠る。向かいの家の人に恋をしているわけではない。なぜか。","a":"向かいの家には、男の年老いた母親が一人で住んでいる。明かりが消えるのは、母が今日も無事に寝床に入ったという合図だった。","k":["向かいの家に男の家族（母親）が一人で住んでいる","明かりが消えることが無事の合図"],"h":["男は向かいの家の人をよく知っている。","男は向かいの家の人を心配している。","向かいに住んでいるのは、男の家族だ。"]},{"id":"o02","d":2,"t":"食べない客","q":"女はレストランで料理を注文すると、一口も食べずに上から横から何十分も眺め、満足そうに代金を払って帰った。なぜか。","a":"女は食品サンプルの職人だった。この店の店頭に飾るサンプルを作るため、本物の料理の形や色を観察していた。","k":["女は食品サンプルの職人","本物の料理を観察してサンプルを作るため"],"h":["女はお腹が空いていなかったわけではない。","女にとって、料理を見ることが仕事だった。","店の入り口のショーケースを思い出そう。"]},{"id":"o03","d":2,"t":"空き家の電気代","q":"両親が亡くなってから誰も住んでいない実家。そのまま契約を残している電気の料金が、毎月少しずつ高くなっていく。なぜか。","a":"知らない誰かが、こっそり実家に住み着いて電気を使っていた。","k":["知らない誰かが空き家に住み着いている"],"h":["電力会社の間違いではない。","電気は実際に使われている。","誰も住んでいない、と思っているのは持ち主だけだ。"]},{"id":"o04","d":1,"t":"自分の葬式","q":"男は自分の葬式に出席し、参列者一人ひとりの手を握ってお礼を言った。どういうことか。","a":"生きているうちにお世話になった人を招いてお別れをする「生前葬」だった。","k":["生前葬だった（男は生きている）"],"h":["男は幽霊ではない。","男はとても元気だ。","葬式は、亡くなってからとは限らない。"]},{"id":"o05","d":2,"t":"おめでとうございます","q":"男は病院で看護師から「おめでとうございます。奥様、ご懐妊です」と言われ、青ざめた。なぜか。","a":"男は数年前に子どもができなくなる手術を受けていた。妻のお腹の子は、自分の子ではありえなかった。","k":["男は子どもができない体（手術を受けている）","妻の子は自分の子ではない"],"h":["男は子どもが嫌いなわけではない。","男には、ありえないと分かる理由があった。","男の体のことを考えてみよう。"]},{"id":"o06","d":2,"t":"燃やした当たりくじ","q":"男の手元には、一等に当選した宝くじがあった。しかし男は換金せず、そのくじを燃やしてしまった。なぜか。","a":"その宝くじは、男が盗んだ財布の中に入っていたものだった。高額当選は換金のときに本人確認があり、盗みが発覚してしまうので、証拠ごと燃やした。","k":["くじは盗んだもの（盗んだ財布に入っていた）","換金すると身元が分かって盗みがばれる"],"h":["当選は本物だった。","くじはもともと男のものではない。","換金するとき、男にとって困ることが起きる。"]},{"id":"o07","d":1,"t":"ホームで手を振る女","q":"女は毎日決まった時刻に、誰もいない小さな駅のホームに立ち、止まらずに通過していく電車に手を振る。なぜか。","a":"その電車の運転士は女の夫で、毎日その時刻に駅を通過するから、合図を送り合っていた。","k":["電車の運転士が女の家族（夫）","毎日通過する時刻に合図をしている"],"h":["女は電車に乗りたいわけではない。","女が手を振っている相手は電車の中にいる。","相手は乗客ではない。"]},{"id":"o08","d":3,"t":"何も盗まない空き巣","q":"仕事から帰った男は、部屋に誰かが入った形跡に気付いた。財布も通帳もパソコンも無事で、何ひとつ盗まれていない。男はその日のうちに部屋を引き払った。なぜか。","a":"侵入者の目的は物ではなく男自身だった。洗面所の歯ブラシが濡れていて、誰かが合鍵で何度も出入りし、男の部屋で生活のまねごとをしていると気付いた。","k":["侵入者の目的は物ではなく男（住人）","合鍵などで繰り返し出入りしている","気付いたきっかけ（濡れた歯ブラシなど生活の跡）"],"h":["侵入は今日が初めてではない。","侵入者は、物よりも男に関心がある。","男が気付いたのは、男が使った覚えのない「使った跡」だった。"]},{"id":"o09","d":1,"t":"枯れた花束","q":"女は花屋で、売り物にならず捨てる予定だった枯れた花束を、新品の値段で買い取っていった。なぜか。","a":"女はドラマの撮影の小道具係で、「枯れた花束」が必要な場面のために探していた。","k":["撮影の小道具として枯れた花が必要だった"],"h":["女は花の手入れを知らないわけではない。","女は仕事でそれが必要だった。","枯れていることに意味があった。"]},{"id":"o10","d":2,"t":"振り返した手","q":"女は外出先でスマホの画面に向かって、にっこり手を振った。次の瞬間、女は青ざめ、震えながら警察に電話した。なぜか。","a":"女はスマホで自宅のペット見守りカメラの映像を見ていた。カメラに向かって手を振ったら、誰もいないはずの家の中で、映像の奥の誰かが手を振り返した。家に侵入者がいた。","k":["自宅の見守りカメラの映像を見ていた","誰もいないはずの家で誰かが手を振り返した","家に侵入者がいる"],"h":["女は誰かとビデオ通話をしていたわけではない。","女が見ていたのは自宅の様子だった。","手を振ったのは、女だけではなかった。"]},{"id":"o11","d":3,"t":"今どこ？","q":"深夜、男のスマホに一通のメッセージが届いた。「今どこ？」。たったそれだけで、男は凍りつき、一晩中眠れなかった。なぜか。","a":"送り主は、男が先月殺して山に埋めた女性だった。女性のスマホは遺体と一緒に埋めたはずだった。誰かがそれを掘り出したか、すべてを見ていたことになる。","k":["送り主は男が殺した人物","そのスマホは遺体と一緒に埋めた（処分した）はず","誰かがそれを手にしている（犯行を知っている）"],"h":["送り主は、男がよく知っている人だ。","送り主は、もうメッセージを送れないはずの人だ。","男には、誰にも言えない秘密がある。"]},{"id":"o12","d":1,"t":"譲られた席","q":"満員電車で、若者が男に「どうぞ」と席を譲った。男は礼を言って座ったが、その日は一日中落ち込んでいた。なぜか。","a":"男はお腹が出ていたため、妊婦と間違えられて席を譲られた。","k":["妊婦と間違えられた（お腹が出ていた）"],"h":["男は年寄りではない。","若者は男を何かと勘違いした。","男の体型が関係している。"]},{"id":"o13","d":2,"t":"片方の靴","q":"女は新しい靴を買うと、いつも片方だけを親友に渡す。親友も同じことをする。なぜか。","a":"女は左足を、親友は右足を事故で失っている。二人は足のサイズが同じなので、一足買ってそれぞれ使う方を分け合っている。","k":["二人とも片足を失っている（左右が逆）","足のサイズが同じで、一足を分け合っている"],"h":["靴はちゃんと履かれている。","二人とも、片方の靴しか必要としていない。","二人の足のことを考えてみよう。"]},{"id":"o14","d":1,"t":"燃える家から","q":"男は燃えさかる家に飛び込み、何も持たずに出てきて、ほっとした顔で笑った。なぜか。","a":"男は消防士で、家の中に逃げ遅れた人がいないか確かめに入った。誰も残っていないと分かって安心した。","k":["中に人が残っていないか確認しに入った","誰もいなかったので安心した"],"h":["男は何かを取りに入ったのではない。","男の仕事が関係している。","男が探していたのは物ではなく人だ。"]},{"id":"o15","d":3,"t":"完治","q":"医師は男に「おめでとうございます。病気はすっかり治りました」と告げた。男は絶望し、その場に崩れ落ちた。なぜか。","a":"男は死刑囚で、重い病気の治療のために刑の執行が延期されていた。病気が治ったことで、執行の日が決まってしまう。","k":["男は死刑囚","病気の治療中は執行が延期されていた","治ったので執行される"],"h":["男は病気が治ることを望んでいなかった。","男は自由の身ではない。","病気でいるあいだは、ある日が来ない。"]},{"id":"o16","d":2,"t":"父の名の手紙","q":"男は毎週、施設に入っている母へ手紙を出す。差出人の名前はいつも、十年前に亡くなった父のものだ。なぜか。","a":"母は認知症で、父が亡くなったことを覚えていない。父のことを聞かれて亡くなったと伝えるたびに、母は初めて知ったように悲しむ。だから男は父のふりをして手紙を書き、母を安心させている。","k":["母は認知症で父の死を覚えていない","伝えるたびに悲しむので、父として手紙を書いている"],"h":["男は誰かをだまして得をしようとしているわけではない。","母は、ある大事なことを覚えていられない。","手紙は母を守るためのものだ。"]},{"id":"o17","d":1,"t":"同じ席の切符","q":"新幹線の指定席に座る男に、女性が「そこは私の席です」と言った。切符を見比べると、号車も座席番号もまったく同じ。それでも車掌は男の方が正しいと言った。なぜか。","a":"女性の切符は、翌日（別の日）の新幹線のものだった。","k":["女性の切符は日付（または列車）が違った"],"h":["どちらの切符も本物だ。","号車と座席以外にも、切符に書いてあることがある。","日付を見てみよう。"]},{"id":"o18","d":1,"t":"殺される夜","q":"男は、今夜自分が殺されると知っていた。それでも男は逃げも隠れもせず、時間どおりにその場所へ向かった。なぜか。","a":"男は俳優で、今夜の舞台で殺される役を演じることになっていた。","k":["男は俳優で、劇で殺される役だった"],"h":["男は命を落とさない。","男は大勢の人の前で殺される。","それは男の仕事だ。"]},{"id":"o19","d":2,"t":"窓を割った夜","q":"吹雪の夜、男は自分の家の窓ガラスを椅子で叩き割った。そのおかげで、家族全員の命が助かった。何があったのか。","a":"停電のため、男たちは締め切った部屋で燃料を燃やす暖房を使っていた。家族が一酸化炭素中毒で倒れかけ、凍りついて開かない窓を割って換気した。","k":["締め切った部屋で暖房（燃焼）を使い一酸化炭素がたまった","窓が開かず、割って換気した"],"h":["家の外から危険が来たのではない。","危険は目に見えなかった。","部屋の空気が関係している。"]},{"id":"o20","d":2,"t":"探していた味","q":"男はある小さな食堂の料理を一口食べると、厨房のシェフを呼び、泣きながら「ずっと探していた」と言った。何があったのか。","a":"料理は幼いころに亡くなった母の味そのものだった。シェフは、両親の離婚で生き別れた男の妹で、母のレシピを受け継いで店を開いていた。","k":["亡き母の味と同じだった","シェフは生き別れの家族（妹）","母のレシピを受け継いでいた"],"h":["男が探していたのは料理だけではない。","その味を知っている人は限られている。","シェフと男には血のつながりがある。"]},{"id":"o21","d":3,"t":"深夜のチャイム","q":"オートロックのマンションに住む男。深夜2時、チャイムが鳴った。モニターには誰も映っていない。男は翌朝、引っ越しを決めた。なぜか。","a":"鳴ったのは1階のエントランスではなく、部屋の玄関前のチャイムだった。誰かがすでにオートロックを抜けて部屋のドアの前まで来ていて、カメラに映らないよう身をかがめていた。","k":["鳴ったのは部屋の玄関前のチャイムだった","誰かがオートロックの内側、ドアの前まで来ていた","カメラに映らないよう隠れていた"],"h":["いたずらの機械の故障ではない。","チャイムには鳴る場所が二つある。","誰かは、思ったよりずっと近くにいた。"]},{"id":"o22","d":2,"t":"助けてのメッセージ","q":"父親のスマホに、娘から「助けて」とメッセージが届いた。父親は涙を流して、心の底からほっとした。なぜか。","a":"娘は一年前から行方不明で、生きているかどうかも分からなかった。メッセージは娘が生きている初めての証拠だった。","k":["娘は行方不明で生死が分からなかった","生きている証拠になった"],"h":["父親は娘を大切に思っている。","父親は長いあいだ、娘の声を聞いていない。","「助けて」は、ある大事なことを教えてくれた。"]},{"id":"o23","d":1,"t":"自分の名の墓","q":"少年は、自分とまったく同じ名前が刻まれた墓に、毎年花を供えている。どういうことか。","a":"少年が生まれる前に亡くなった兄の名前を受け継いで名付けられた。墓は兄のものだった。","k":["墓は少年が生まれる前に亡くなった家族（兄）のもの","その名前を受け継いだ"],"h":["少年は生きている人間だ。","墓に眠っている人は、少年と血がつながっている。","少年は、その人に会ったことがない。"]},{"id":"o24","d":2,"t":"読まれない本","q":"女は図書館で、同じ一冊の本を何十回も借りている。けれど一度も中身を読んだことがない。なぜか。","a":"本のページの間にメモを挟み、交際を親に反対された恋人と、こっそり連絡を取り合っていた。恋人も同じ本を借りて返事を挟んでいた。","k":["本にメモを挟んで誰かと連絡を取っていた","相手も同じ本を借りていた"],"h":["女が必要なのは本の内容ではない。","女は本を使って、誰かと何かをやりとりしている。","その相手とは、堂々と会えない事情がある。"]},{"id":"o25","d":3,"t":"窓の前の足跡","q":"雪山の小屋で一人眠っていた男は、朝、窓の外を見て凍りついた。新雪の上に、森から窓の前までまっすぐ続く足跡が一筋あるだけだった。なぜ男は恐怖したのか。","a":"足跡は窓の前まで来て、そこで途切れていた。来た足跡はあるのに去った足跡がない。誰かが窓から小屋の中に入り、まだ中にいる。","k":["足跡は窓の前で途切れている（去った足跡がない）","誰かが窓から入り、まだ小屋の中にいる"],"h":["足跡は人間のものだ。","足跡の「向き」と「数」に注目しよう。","足跡の主はどこへ行ったのだろう。"]},{"id":"o26","d":1,"t":"止まった時計","q":"祖母の家の時計は、どれも午後3時12分で止まっている。祖母は誰にも電池を替えさせない。なぜか。","a":"祖父が亡くなった時刻だから。祖母はその時間を止めておきたいと思っている。","k":["大切な人（祖父）が亡くなった時刻"],"h":["時計は壊れているわけではない。","その時刻は、祖母にとって特別だ。","家族に関係する出来事が起きた時刻だ。"]},{"id":"o27","d":2,"t":"毎朝の写真","q":"男は毎朝、寝室の壁に貼られた自分の写真と、その下のメモを読んでから家を出る。なぜか。","a":"男は事故の後遺症で、眠ると前日までの記憶を失ってしまう。毎朝、自分が誰で、どんな暮らしをしているかを写真とメモで確かめている。","k":["男は眠ると記憶を失う（記憶障害）","写真とメモで自分のことを確認している"],"h":["男はナルシストではない。","男は毎朝、あることを忘れている。","メモには、男自身のことが書かれている。"]},{"id":"o28","d":1,"t":"びしょ濡れの日傘","q":"雨の日、女は傘を差して出かけ、ずぶ濡れになって帰ってきた。傘は壊れていない。女は満足そうだった。なぜか。","a":"女は抱っこしていた赤ちゃんが濡れないよう、傘を赤ちゃんの方にだけ差していた。","k":["傘を自分以外（赤ちゃんなど）に差していた"],"h":["傘はちゃんと開いていた。","女は誰かと一緒だった。","傘が守っていたのは女ではない。"]},{"id":"o29","d":2,"t":"零点の優等生","q":"少年はテストで0点だった。ところが先生は「よくやった、合格だ」と少年だけを褒めた。なぜか。","a":"テスト用紙の最初に「すべての問題を読んでから始めること」とあり、最後の問題に「名前だけを書いて提出し、ほかには何も書かないこと」と書かれていた。指示を最後まで読んだのは少年だけだった。","k":["問題用紙の最後に「名前だけ書いて提出せよ」という指示があった","指示を最後まで読んだのは少年だけ"],"h":["少年は勉強ができないわけではない。","このテストで試されていたのは、知識ではない。","問題用紙を最後まで読んでみよう。"]},{"id":"o30","d":2,"t":"火葬の翌日","q":"父の葬儀の翌日、娘のスマホに、亡くなった父のスマホから着信があった。娘は電話に出ず、すぐに警察に通報した。なぜか。","a":"父のスマホは、父が大事にしていたので棺に入れて一緒に火葬するはずだった。着信があったということは、誰かが火葬の前に棺からスマホを抜き取っていた。葬儀に関わった誰かが遺品を盗んでいた。","k":["父のスマホは棺に入れて火葬されたはずだった","誰かが火葬前に棺から盗んだ"],"h":["幽霊の仕業ではない。","そのスマホは、もうこの世にないはずだった。","スマホは父と一緒に、ある場所へ行くはずだった。"]},{"id":"o31","d":1,"t":"寝坊の幸運","q":"目覚まし時計が鳴らず、男は大寝坊をした。しかし男はそのおかげで命拾いした。なぜか。","a":"乗るはずだった早朝の飛行機（バス）が事故を起こした。寝坊して乗り遅れたので助かった。","k":["乗るはずだった乗り物が事故にあった","寝坊して乗り遅れた"],"h":["男の家で何かが起きたわけではない。","男はその朝、遠くへ出かける予定だった。","男は何かに乗り遅れた。"]},{"id":"o32","d":2,"t":"友人の結婚写真","q":"女は友人から送られてきた結婚式の写真を見て、自分の婚約を破棄した。何があったのか。","a":"写真の新郎は、女の婚約者だった。婚約者は別の名前を使って、女の友人とも結婚していた。","k":["写真の新郎が女の婚約者だった","婚約者は二重に関係を持っていた（別名で結婚）"],"h":["女は友人をうらやんだわけではない。","写真の中に、女の知っている人がいた。","写真の主役は二人いる。"]},{"id":"o33","d":3,"t":"つかない誕生日のろうそく","q":"冬の夜、誕生日のケーキのろうそくに何度マッチで火をつけようとしても、すぐに消えてしまう。それに気付いた少女の一言で、家族全員が命拾いした。何があったのか。","a":"締め切った部屋でガス暖房が不完全燃焼を起こし、部屋の酸素が減っていた。火がつかないのは空気がおかしいからだと少女が気付き、家族はすぐに外へ出て換気した。","k":["部屋の空気（酸素）が足りなくなっていた","暖房の不完全燃焼など空気の異常に気付いて避難した"],"h":["マッチもろうそくも不良品ではない。","火が燃えるには、あるものが必要だ。","家族の体にも、同じものが必要だった。"]},{"id":"o34","d":1,"t":"二人分の夕食","q":"一人暮らしの老人は、毎晩二人分の夕食を作り、一人分だけを食べる。残りは翌朝、仏壇に供える。なぜか。","a":"亡くなった妻の分も作り、一緒に食卓を囲んでいるつもりでいる（陰膳）。","k":["亡くなった家族（妻）の分を作っている"],"h":["老人は食べきれずに残しているわけではない。","もう一人分は、ここにいない人のためのもの。","仏壇に供えることから考えよう。"]},{"id":"o35","d":1,"t":"ペットボトルの列","q":"住宅街のある家の前には、水の入ったペットボトルがずらりと並べられている。何のためか。","a":"猫よけ。光の反射で猫が近寄らなくなると信じられている（実際の効果ははっきりしない）。","k":["猫（動物）よけのため"],"h":["飲むためのものではない。","人間に向けたものではない。","庭を荒らされたくない相手がいる。"]},{"id":"o36","d":3,"t":"三つ目の傷","q":"刑事は、自殺とされた男の遺体を見て「これは殺人だ」と言った。男は右手に刃物を握り、左の手首に深い傷が二つ、右の手首にも同じく深い傷が一つあった。なぜ殺人だと分かったのか。","a":"左手首を深く切った時点で左手の腱が切れ、左手では刃物を握って右手首を深く切ることはできない。しかも刃物は右手にあった。誰かが自殺に見せかけて傷をつけた。","k":["深く切った手首側の手では刃物を握れない","両方の手首を深く切ることは一人では不可能","誰かが自殺に見せかけた"],"h":["凶器は確かに男の手にあった。","傷の数と位置に注目しよう。","手首を深く切ると、その手はどうなる？"]},{"id":"o37","d":2,"t":"会えなかった約束","q":"毎年同じ日、同じ駅の改札で、女は一人の男を待ち続けている。男は一度も現れない。それでも女は毎年うれしそうに帰っていく。なぜか。","a":"男は女の夫で、何年も前にその日その駅で出会った。夫は亡くなっているが、女は出会った記念日に思い出の場所を訪れて、二人の思い出に浸っている。","k":["待っている男は亡くなった夫（大切な人）","出会った記念日に思い出の場所を訪れている"],"h":["女は男にだまされているわけではない。","男がもう来ないことを、女は知っている。","その日、その場所は二人にとって特別だ。"]},{"id":"o38","d":3,"t":"三人の朝食","q":"山荘で朝を迎えた三人のうち、一人が死体で見つかった。残る二人のうち、一人は「夜中にずっとテレビを見ていた」と言い、一人は「ずっと眠っていた」と言った。山荘を訪れた刑事は、テレビを見ていたと言った方を逮捕した。決め手は何か。","a":"その夜、山荘は大雪で停電していた。テレビは見られるはずがなかった。","k":["その夜は停電していた（テレビが見られない）","嘘のアリバイだった"],"h":["眠っていたと言った人の証言は確認しようがない。","テレビを見るには、あるものが必要だ。","その夜の天気を思い出そう。"]},{"id":"o40","d":3,"t":"内見の写真","q":"内見に行った女性が、空き部屋の写真を撮って不動産屋に送った。写真を見た担当者は顔色を変え、すぐに警察を呼んだ。写真には、がらんとした部屋が写っているだけだった。なぜか。","a":"写真の窓ガラスに、部屋の奥に立つ見知らぬ男の姿が映り込んでいた。女性は気付いていなかったが、誰もいないはずの空き部屋に何者かが潜んでいた。","k":["写真の窓や鏡に誰かが映り込んでいた","空き部屋に誰かが潜んでいた"],"h":["写真自体はよく撮れていた。","写真に写っていたのは、部屋だけではなかった。","ガラスや鏡をよく見てみよう。"]}]</script>
+<script src="key.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script>
+{
+/* ===== 設定 =====
+   AIのキーは、同じ場所に置いた key.js から読み込む。
+   key.js の中身は次の1行だけ:  window.GEMINI_KEY = "AIza.....";                          */
+const GEMINI_KEY = String(window.GEMINI_KEY||"").trim();
+const MODELS = ["gemini-flash-latest", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash"];
+/* ================= */
+
+const PREFIX="midnight-soup-k7-";
+const $=id=>document.getElementById(id);
+const BANK=JSON.parse($("bank").textContent);
+const DN={1:"初級",2:"中級",3:"上級"};
+const VERD={yes:"はい",no:"いいえ",irrelevant:"関係ありません",invalid:"はい・いいえで答えられる質問にしてください",pending:"考え中…",error:"答えられませんでした。もう一度送ってください",correct:"正解！",close:"惜しい",wrong:"違います"};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const mid=()=>Date.now().toString(36)+rnd(1e6).toString(36);
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove("on"),2800)}
+function busy(t){$("busyT").textContent=t||"";$("busy").classList.toggle("on",!!t)}
+function show(id){document.querySelectorAll(".scr").forEach(s=>s.classList.toggle("on",s.id===id));scrollTo(0,0)}
+const aiReady=!!GEMINI_KEY;
+
+let G=null,peer=null,conns={},hostConn=null;
+$("nick").value=LS.get("soup.nick","");
+$("diff").value=String(LS.get("soup.diff","0"));$("src").value=LS.get("soup.src","bank");
+const nick=()=>($("nick").value.trim()||"名無しの客").slice(0,12);
+function savePrefs(){LS.set("soup.nick",$("nick").value.trim());LS.set("soup.diff",$("diff").value);LS.set("soup.src",$("src").value)}
+function renderStat(){
+  const c={1:0,2:0,3:0};BANK.forEach(p=>c[p.d]++);
+  $("stat").innerHTML="";
+  [`問題集 ${BANK.length}問`,`初級 ${c[1]}・中級 ${c[2]}・上級 ${c[3]}`,`このブラウザで出た問題 ${LS.get("soup.seen",[]).length}`].forEach(t=>{const s=document.createElement("span");s.textContent=t;$("stat").append(s)});
+}
+
+/* ---------- AIの出題者（Gemini 無料枠） ---------- */
+let mi=0;
+function parseJSON(t){try{return JSON.parse(t)}catch(e){}const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}return null}
+async function gemini(prompt){
+  if(!GEMINI_KEY)throw{code:"nokey"};
+  for(let i=mi;i<MODELS.length;i++){
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),60000);
+    let r;
+    try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELS[i]}:generateContent`,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json","x-goog-api-key":GEMINI_KEY},body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.2,responseMimeType:"application/json"}})})}
+    catch(e){clearTimeout(to);throw{code:"network"}}
+    clearTimeout(to);
+    if(r.status===404){continue}
+    if(r.status===429){let t="";try{t=await r.text()}catch(e){}if(/limit:\s*0\b/.test(t)&&i<MODELS.length-1)continue;throw{code:"rate_limited"}}
+    if(r.status===400||r.status===401||r.status===403){let b="";try{b=await r.text()}catch(e){}if(/model|not found|not supported/i.test(b)&&!/API key/i.test(b))continue;throw{code:"badkey"}}
+    if(!r.ok)throw{code:"http"};
+    mi=i;
+    const j=await r.json();
+    const t=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||"").join("");
+    const v=parseJSON(t);if(!v)throw{code:"badjson"};return v;
+  }
+  throw{code:"nomodel"};
+}
+function aiErr(e){
+  const c=e&&e.code;
+  toast(c==="rate_limited"?"AIの無料枠の上限に達しました。1分ほど待ってから送ってください":c==="badkey"?"AIのキーが正しくないようです（ページの持ち主に伝えてください）":c==="network"?"通信できませんでした":"AIが答えられませんでした");
+}
+const fmtP=p=>`【問題】${p.q}\n【真相】${p.a}\n【正解に必要な要点】\n${(p.k||[]).map(k=>"- "+k).join("\n")}`;
+function history(){return msgs().filter(m=>m.k==="q"&&["yes","no","irrelevant"].includes(m.a)).slice(-20).map(m=>`Q: ${m.t} → ${VERD[m.a]}`).join("\n")||"（まだなし）"}
+async function askQ(p,text){
+  const r=await gemini(`あなたは水平思考クイズ（ウミガメのスープ）の出題者です。真相を知っているのはあなただけです。\n${fmtP(p)}\n\n【これまでの質問と答え】\n${history()}\n\n【プレイヤーの新しい質問】\n${text}\n\n答え方の決まり:\n- 真相に照らして "yes" "no" "irrelevant" のどれかで答える。\n- 真相に書かれていない細部は、真相と矛盾しない最も自然な解釈で判断する。物語の本筋に影響しない細部なら "irrelevant"。\n- これまでの答えと矛盾しないようにする。\n- 「なぜ」「何を」など、はい・いいえで答えられない質問は "invalid"。\n- 真相の核心に近づく重要な質問なら good を true にする。\n- 質問の形でも、正解に必要な要点をすべて言い当てているなら solved を true にする。\n- 真相の説明やヒントは書かない。\n返答は次のJSONだけ: {"a":"yes|no|irrelevant|invalid","good":false,"solved":false}`);
+  const a=["yes","no","irrelevant","invalid"].includes(r.a)?r.a:"error";
+  return{a,good:!!r.good&&a==="yes",solved:!!r.solved};
+}
+async function judge(p,text){
+  const r=await gemini(`あなたは水平思考クイズ（ウミガメのスープ）の出題者です。\n${fmtP(p)}\n\n【これまでの質問と答え】\n${history()}\n\n【プレイヤーの解答】\n${text}\n\n判定の決まり:\n- 正解に必要な要点を、言い回しが違ってもすべて押さえていれば "correct"。細部の違いは問わない。\n- 物語の仕組みの大部分は合っているが、要点が一部欠けていれば "close"。\n- それ以外は "wrong"。\n- close のときだけ、真相そのものを明かさずに、まだ説明できていない部分を note に15字以内で書く（例：「動機がまだ足りない」）。\n返答は次のJSONだけ: {"v":"correct|close|wrong","note":""}`);
+  const v=["correct","close","wrong"].includes(r.v)?r.v:"error";
+  return{a:v,note:v==="close"?String(r.note||"").slice(0,30):""};
+}
+async function genPuzzle(d){
+  const r=await gemini(`日本語の水平思考クイズ（ウミガメのスープ）を1問、新しく作ってください。\n難易度: ${DN[d]||"中級"}（初級は発想の転換ひとつで解ける、上級は複数の事実を組み合わせないと解けない）\n条件:\n- 問題文だけだと不思議だが、真相を聞くと誰もが納得できること。\n- 超常現象、夢オチ、言葉遊びだけのオチは禁止。実在の人物や作品は使わない。\n- 夜の酒場で語られるような、少し暗く重い雰囲気でもよい。ただし残酷な描写は控えめに。\n- 次の既存の問題と同じ仕掛けは避ける: ${BANK.map(p=>p.t).join("、")}\n返答は次のJSONだけ: {"t":"10字以内のタイトル","q":"問題文（150字以内、最後は「なぜか。」など問いかけで終える）","a":"真相（250字以内）","k":["正解に必要な要点を2〜4個"],"h":["弱いヒント","中くらいのヒント","強いヒント"]}`);
+  if(!r||!r.q||!r.a||!Array.isArray(r.k)||!Array.isArray(r.h))throw{code:"badjson"};
+  return{id:"ai-"+mid(),d:d||2,ai:1,t:String(r.t||"新作").slice(0,20),q:String(r.q).slice(0,400),a:String(r.a).slice(0,600),k:r.k.slice(0,4).map(String),h:r.h.slice(0,3).map(String)};
+}
+async function pickPuzzle(diff,src,played){
+  diff=+diff;
+  const pool=BANK.filter(p=>(!diff||p.d===diff)&&!played.includes(p.id));
+  const wantAI=src==="ai"||(src==="mix"&&rnd(2)===0)||pool.length===0;
+  if(wantAI&&aiReady){
+    busy("出題者が新しい問題を考えています…");
+    try{return await genPuzzle(diff||1+rnd(3))}catch(e){toast("新作を作れなかったので、問題集から出します")}finally{busy("")}
+  }
+  if(pool.length)return pool[rnd(pool.length)];
+  toast("この難易度の問題をすべて出し終えたので、最初から出し直します");
+  const all=BANK.filter(p=>!diff||p.d===diff);return all[rnd(all.length)];
+}
+
+/* ---------- 卓の状態（ひとり・ホストが持つ。ゲストは受け取るだけ） ---------- */
+const msgs=()=>G&&G.S&&G.S.rd?Object.entries(G.S.rd.m).map(([id,m])=>({...m,id})).sort((a,b)=>(a.ts||0)-(b.ts||0)):[];
+const players=()=>G&&G.S?Object.keys(G.S.players):[];
+const pname=id=>(G.S.players[id]&&G.S.players[id].nm)||"？";
+const clean=(s,n)=>String(s==null?"":s).slice(0,n);
+function sys(t){G.S.rd&&(G.S.rd.m[mid()]={k:"sys",t,ts:Date.now()})}
+function commit(){
+  if(G.mode==="host"){const S=G.S;for(const id in conns){try{conns[id].open&&conns[id].send({t:"state",S})}catch(e){}}}
+  render();
+}
+function apply(a,from){
+  if(!G||!G.S||!a)return;const S=G.S,rd=S.rd;
+  if(a.t==="hello"){S.players[from]={nm:clean(a.nm,12)||"名無しの客"};sys(`${S.players[from].nm}が卓についた`);commit();return}
+  if(!S.players[from])return;
+  if(a.t==="next"){if(G.prep||(rd&&rd.st==="play"))return;nextRound();return}
+  if(!rd)return;
+  if(a.t==="msg"){
+    if(a.n!==rd.n||!a.m)return;const id=clean(a.id,40),prev=rd.m[id];
+    if(prev&&prev.u!==from)return;
+    const m={u:from,nm:pname(from),k:a.m.k==="g"?"g":"q",t:clean(a.m.t,200),a:VERD[a.m.a]?a.m.a:"error",good:!!a.m.good,note:clean(a.m.note,30),ts:prev?prev.ts:Date.now()};
+    if(!m.t)return;rd.m[id]=m;
+    if(a.solved&&m.a==="correct"&&rd.st==="play"){rd.st="solved";rd.win=m.nm}
+    const ids=Object.keys(rd.m);if(ids.length>300){ids.sort((x,y)=>(rd.m[x].ts||0)-(rd.m[y].ts||0)).slice(0,ids.length-300).forEach(x=>delete rd.m[x])}
+  }else if(a.t==="hint"){
+    if(rd.st!=="play"||(rd.h||0)>=3)return;rd.h=(rd.h||0)+1;sys(`${pname(from)}がヒント${rd.h}を開いた`);
+  }else if(a.t==="rv"){
+    if(rd.st!=="play")return;
+    if(G.mode==="solo"){rd.st="retired"}
+    else{rd.rv[from]=!!a.on;sys(`${pname(from)}がリタイアに${a.on?"賛成":"賛成を取り消し"}`);if(players().every(id=>rd.rv[id])){rd.st="retired";sys("全員がリタイアに賛成した")}}
+  }else return;
+  commit();
+}
+function dispatch(a){
+  if(!G)return;
+  if(G.mode==="guest"){try{hostConn.send({t:"act",a})}catch(e){toast("送れませんでした")}}
+  else apply(a,G.myId);
+}
+async function nextRound(){
+  const S=G.S;G.prep=1;S.prep=1;commit();
+  const seen=LS.get("soup.seen",[]);
+  const p=await pickPuzzle(S.diff,S.src,[...S.played,...seen]);
+  if(!G)return;
+  if(!p.ai){S.played=[...S.played,p.id].slice(-400);LS.set("soup.seen",[...seen.filter(x=>x!==p.id),p.id].slice(-500))}
+  S.rd={n:((S.rd&&S.rd.n)||0)+1,p,st:"play",win:"",h:0,rv:{},m:{}};
+  G.prep=0;S.prep=0;commit();
+}
+
+/* ---------- 画面 ---------- */
+const isMe=m=>m.u===G.myId;
+function render(){
+  if(!G||!G.S)return;
+  busy(G.S.prep&&G.mode==="guest"?"次の問題を用意しています…":"");
+  const rd=G.S.rd;if(!rd)return;
+  const key=G.code+"-"+rd.n;if(G.key!==key){G.key=key;resetView()}
+  const p=rd.p,ended=rd.st!=="play";
+  $("pTitle").textContent=p.t;
+  const dc=$("pDiff");dc.className="dch "+(p.ai?"dai":"d"+p.d);dc.textContent=(DN[p.d]||"")+(p.ai?"・AI新作":"");
+  $("pQ").textContent=p.q;
+  const h=Math.min(3,rd.h||0),hl=$("hintList");
+  if(hl.dataset.n!==String(h)){hl.dataset.n=h;hl.innerHTML="";if(!h){hl.innerHTML='<div class="none">まだ開いていない。</div>'}else{const ol=document.createElement("ol");p.h.slice(0,h).forEach(x=>{const li=document.createElement("li");li.textContent=x;ol.append(li)});hl.append(ol)}}
+  $("truth").hidden=!ended;$("truthT").textContent=p.a;
+  $("hintB").textContent=h>=3?"ヒントはもうない":`ヒント（残り${3-h}）`;$("hintB").disabled=h>=3||ended;
+  const ms=msgs();
+  $("qCount").textContent=`質問 ${ms.filter(m=>m.k==="q").length}`;
+  const rb=$("retB"),mem=$("mem");mem.innerHTML="";
+  if(G.mode!=="solo"){
+    const ps=players(),rv=rd.rv||{},n=ps.filter(u=>rv[u]).length,mine=!!rv[G.myId];
+    rb.textContent=ended?"終了":mine?`リタイア取り消し（${n}/${ps.length}）`:`リタイアに賛成（${n}/${ps.length}）`;rb.disabled=ended;
+    const lab=document.createElement("div");lab.textContent="卓についている人";mem.append(lab);
+    ps.forEach(u=>{const s=document.createElement("span");s.textContent=pname(u)+(u===G.myId?"（あなた）":"")+(G.mode==="host"&&u===G.myId||G.mode==="guest"&&u===G.hostId?"・親":"")+(rv[u]?"・リタイア":"");if(rv[u])s.className="v";mem.append(s)});
+  }else{rb.textContent=ended?"終了":G.retArm?"本当に？もう一度押すと真相":"リタイア";rb.disabled=ended}
+  const can=!ended&&aiReady;
+  ["askB","ansB","inp"].forEach(i=>$(i).disabled=!can);
+  $("inHint").textContent=ended?"この問題は終わった":aiReady?"Enterで質問を送信":"AIのキーが設定されていないため質問できません";
+  renderLog(ms);
+  if(ended&&G.endShown!==G.key){G.endShown=G.key;showEnd()}
+}
+function renderLog(ms){
+  const log=$("log");$("empty").hidden=ms.length>0;
+  const nearBottom=innerHeight+scrollY>=document.body.scrollHeight-160;let added=false;
+  for(const m of ms){
+    let el=log.querySelector(`[data-id="${CSS.escape(m.id)}"]`);
+    const sig=[m.a,m.good,m.note].join("|");
+    if(el&&el.dataset.sig===sig)continue;
+    if(!el){
+      el=document.createElement("div");el.dataset.id=m.id;added=true;
+      if(m.k==="sys"){el.className="sys";el.textContent=m.t}
+      else{
+        el.className="m "+(m.k==="g"?"g ":"")+(isMe(m)?"me":"");
+        const w=document.createElement("div");w.className="w";const b=document.createElement("b");b.textContent=m.nm||"？";w.append(b," ・ "+(m.k==="g"?"解答":"質問"));
+        const bb=document.createElement("div");bb.className="b";bb.textContent=m.t;
+        const a=document.createElement("div");a.className="a";el.append(w,bb,a);
+      }
+      log.append(el);
+    }
+    el.dataset.sig=sig;
+    const a=el.querySelector(".a");
+    if(a){a.innerHTML="";const v=m.a||"pending";const s=document.createElement("span");s.className=v;s.textContent=VERD[v]||v;a.append(s);
+      if(m.good){const g=document.createElement("span");g.className="good";g.textContent="いい質問";a.append(g)}
+      if(m.note){const g=document.createElement("span");g.className="good";g.textContent=m.note;a.append(g)}}
+  }
+  if(added&&nearBottom)requestAnimationFrame(()=>scrollTo({top:document.body.scrollHeight,behavior:"smooth"}));
+}
+function resetView(){$("log").querySelectorAll("[data-id]").forEach(e=>e.remove());$("hintList").dataset.n="";$("endOv").classList.remove("on");$("inp").value="";if(G)G.retArm=0}
+function showEnd(){
+  const rd=G.S.rd,win=rd.st==="solved";
+  $("endCard").className="card"+(win?" win":"");
+  $("endK").textContent=win?"SOLVED":"THE TRUTH";$("endH").textContent=win?"正解":"真相";
+  $("endBy").textContent=win?`${rd.win||"誰か"}が真相にたどり着いた。質問 ${msgs().filter(m=>m.k==="q").length}回。`:"全員がスプーンを置いた。";
+  $("endT").textContent=rd.p.t;$("endA").textContent=rd.p.a;
+  $("endOv").classList.add("on");$("nextB").focus();
+}
+$("closeB").onclick=()=>$("endOv").classList.remove("on");
+$("fold").onclick=()=>{const f=$("prob").classList.toggle("fold");$("fold").textContent=f?"問題を見る":"たたむ"};
+
+/* ---------- 操作 ---------- */
+async function send(kind){
+  const inp=$("inp"),text=inp.value.trim();
+  if(!text||!G||!G.S||!G.S.rd||G.S.rd.st!=="play"||!aiReady)return;
+  inp.value="";const id=mid(),n=G.S.rd.n,p=G.S.rd.p;
+  dispatch({t:"msg",id,n,m:{k:kind,t:text,a:"pending"}});
+  let r;
+  try{r=kind==="q"?await askQ(p,text):await judge(p,text)}catch(e){r={a:"error"};aiErr(e)}
+  const solved=(kind==="g"&&r.a==="correct")||(kind==="q"&&r.solved);
+  dispatch({t:"msg",id,n,solved,m:{k:kind,t:text,a:kind==="q"&&r.solved?"correct":r.a,good:!!r.good,note:r.note||""}});
+}
+$("askB").onclick=()=>send("q");
+$("ansB").onclick=()=>send("g");
+$("inp").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();send("q")}});
+$("hintB").onclick=()=>{
+  dispatch({t:"hint"});
+  if(innerWidth<=860){$("prob").classList.remove("fold");$("fold").textContent="たたむ";$("prob").scrollIntoView({behavior:"smooth"})}
+};
+$("retB").onclick=()=>{
+  if(!G||!G.S.rd||G.S.rd.st!=="play")return;
+  if(G.mode==="solo"){if(!G.retArm){G.retArm=1;render();setTimeout(()=>{if(G){G.retArm=0;render()}},4000);return}G.retArm=0;dispatch({t:"rv",on:true});return}
+  dispatch({t:"rv",on:!(G.S.rd.rv||{})[G.myId]});
+};
+$("nextB").onclick=()=>{$("endOv").classList.remove("on");dispatch({t:"next"})};
+$("roomChip").onclick=async()=>{try{await navigator.clipboard.writeText(G.code);toast("部屋番号をコピーしました")}catch(e){}};
+
+/* ---------- ひとり ---------- */
+function startSolo(){
+  savePrefs();cleanup();
+  G={mode:"solo",code:"solo",myId:"me",S:{diff:$("diff").value,src:$("src").value,played:[],rd:null,players:{me:{nm:nick()}}}};
+  $("roomChip").hidden=true;show("game");nextRound();
+}
+
+/* ---------- 部屋（PeerJS） ---------- */
+function cleanup(){
+  try{hostConn&&hostConn.close()}catch(e){}
+  for(const id in conns){try{conns[id].close()}catch(e){}}
+  try{peer&&peer.destroy()}catch(e){}
+  peer=null;hostConn=null;conns={};G=null;busy("");
+}
+function disc(t){if(!G)return;$("dcP").textContent=t;$("endOv").classList.remove("on");$("dcOv").classList.add("on");cleanup()}
+const hasPeer=()=>{if(typeof Peer==="undefined"){toast("通信部品を読み込めませんでした。読み込み直してください");return false}return true};
+function createRoom(tries=0){
+  if(!hasPeer())return;
+  if(!tries){savePrefs();cleanup()}
+  const code=String(1000+rnd(9000));
+  peer=new Peer(PREFIX+code,{debug:0});
+  busy("部屋を用意しています…");
+  peer.on("open",id=>{
+    busy("");
+    G={mode:"host",code,myId:id,S:{diff:$("diff").value,src:$("src").value,played:[],rd:null,prep:0,players:{[id]:{nm:nick()}}}};
+    $("roomCode").textContent=code;$("roomChip").hidden=false;show("game");
+    toast(`部屋 ${code} を作りました。仲間にこの番号とURLを伝えてください`);
+    nextRound();
+  });
+  peer.on("connection",c=>{
+    c.on("open",()=>{conns[c.peer]=c;if(G&&G.S)try{c.send({t:"state",S:G.S})}catch(e){}});
+    c.on("data",m=>{if(m&&m.t==="act")apply(m.a,c.peer)});
+    c.on("close",()=>{delete conns[c.peer];if(G&&G.S&&G.S.players[c.peer]){const nm=pname(c.peer);delete G.S.players[c.peer];if(G.S.rd){delete G.S.rd.rv[c.peer];sys(`${nm}が卓を離れた`);if(G.S.rd.st==="play"&&players().length>1&&players().every(u=>G.S.rd.rv[u])){G.S.rd.st="retired"}}commit()}});
+  });
+  peer.on("error",e=>{
+    if(e.type==="unavailable-id"&&tries<6){try{peer.destroy()}catch(x){}createRoom(tries+1);return}
+    if(!G){busy("");toast("部屋を作れませんでした（"+e.type+"）")}
+  });
+  peer.on("disconnected",()=>{try{peer.reconnect()}catch(e){}});
+}
+function joinRoom(){
+  const code=$("code").value.trim();
+  if(!/^\d{4}$/.test(code)){toast("4桁の部屋番号を入れてください");return}
+  if(!hasPeer())return;
+  savePrefs();cleanup();busy("部屋に入っています…");
+  peer=new Peer({debug:0});
+  const to=setTimeout(()=>{if(!G||!G.S){busy("");toast("つながりませんでした。番号を確かめてください");cleanup()}},15000);
+  peer.on("open",id=>{
+    const c=peer.connect(PREFIX+code,{serialization:"json",reliable:true});
+    c.on("open",()=>{hostConn=c;G={mode:"guest",code,myId:id,hostId:PREFIX+code,S:null};c.send({t:"act",a:{t:"hello",nm:nick()}})});
+    c.on("data",m=>{
+      if(!m||m.t!=="state"||!G)return;
+      const first=!G.S;G.S=m.S;
+      if(first){clearTimeout(to);busy("");$("roomCode").textContent=code;$("roomChip").hidden=false;show("game")}
+      render();
+    });
+    c.on("close",()=>disc("親（部屋を作った人）との接続が切れました。"));
+  });
+  peer.on("error",e=>{clearTimeout(to);busy("");if(G&&G.S)return;toast(e.type==="peer-unavailable"?"その番号の部屋は見つかりません":"部屋に入れませんでした（"+e.type+"）");cleanup()});
+}
+function leave(){cleanup();$("endOv").classList.remove("on");renderStat();show("lobby")}
+$("leave").onclick=()=>{if(G&&G.mode==="host"&&players().length>1&&!confirmLeave())return;leave()};
+let armLeave=0;function confirmLeave(){if(armLeave)return true;armLeave=1;toast("あなたが抜けると部屋が閉じます。もう一度押すと退出します");setTimeout(()=>armLeave=0,4000);return false}
+$("dcB").onclick=()=>{$("dcOv").classList.remove("on");leave()};
+$("solo").onclick=startSolo;$("mk").onclick=()=>createRoom();$("jn").onclick=joinRoom;
+$("code").addEventListener("input",e=>e.target.value=e.target.value.replace(/\D/g,"").slice(0,4));
+$("code").addEventListener("keydown",e=>{if(e.key==="Enter")joinRoom()});
+addEventListener("pagehide",()=>{try{peer&&peer.destroy()}catch(e){}});
+
+renderStat();
+$("aiNote").textContent=aiReady?"出題者はAI（Gemini）。登録なしで、そのまま質問できます。":"AIのキー（key.js）がまだ置かれていません。問題を読む・ヒント・真相は使えますが、質問はできません。";
+if(!aiReady)$("aiNote").className="note warn";
+}
+</script>
+</body>
+</html>
