@@ -255,6 +255,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <script src="config.js"></script>
 <script type="module">
 const FB="https://www.gstatic.com/firebasejs/13.4.0/";
+const APPCHECK_KEY="6LeFI04uAAAAAL_5GS4caRMLiZhpbAHfAzRRemk5"; /* reCAPTCHAの公開用サイトキー */
 const $=id=>document.getElementById(id);
 const BANK=JSON.parse($("bank").textContent);
 const DN={1:"初級",2:"中級",3:"上級"};
@@ -279,8 +280,9 @@ async function boot(){
   const cfg=window.FIREBASE_CONFIG;
   if(!cfg||!cfg.apiKey){$("aiNote").textContent="まだFirebaseの設定（config.js）が置かれていません。問題を読む・ヒント・真相だけ使えます。";$("aiNote").className="note warn";$("mk").disabled=$("jn").disabled=true;$("roomNote").textContent="部屋を使うにはFirebaseの設定が必要です。";return}
   try{
-    const [A,Au,Fs,Ai]=await Promise.all(["firebase-app.js","firebase-auth.js","firebase-firestore.js","firebase-ai.js"].map(f=>import(FB+f)));
+    const [A,Au,Fs,Ai,Ac]=await Promise.all(["firebase-app.js","firebase-auth.js","firebase-firestore.js","firebase-ai.js","firebase-app-check.js"].map(f=>import(FB+f)));
     const app=A.initializeApp(cfg);
+    Ac.initializeAppCheck(app,{provider:new Ac.ReCaptchaEnterpriseProvider(APPCHECK_KEY),isTokenAutoRefreshEnabled:true});
     F={...Fs,db:Fs.getFirestore(app),ai:Ai.getAI(app,{backend:new Ai.GoogleAIBackend()}),getGenerativeModel:Ai.getGenerativeModel};
     const auth=Au.getAuth(app);
     const cred=await Au.signInAnonymously(auth);uid=cred.user.uid;
