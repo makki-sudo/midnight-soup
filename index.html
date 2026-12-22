@@ -255,7 +255,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <script src="config.js"></script>
 <script type="module">
 const FB="https://www.gstatic.com/firebasejs/13.4.0/";
-const APPCHECK_KEY="6LeFI04uAAAAAL_5GS4caRMLiZhpbAHfAzRRemk5"; /* reCAPTCHAの公開用サイトキー */
+const APPCHECK_KEY=window.RECAPTCHA_KEY||"6LeFI04uAAAAAL_5GS4caRMLiZhpbAHfAzRRemk5"; /* reCAPTCHAの公開用サイトキー */
 const $=id=>document.getElementById(id);
 const BANK=JSON.parse($("bank").textContent);
 const DN={1:"初級",2:"中級",3:"上級"};
