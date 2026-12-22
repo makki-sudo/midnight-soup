@@ -298,16 +298,17 @@ async function boot(){
 /* ---------- AIの出題者 ---------- */
 let mi=0;
 function parseJSON(t){try{return JSON.parse(t)}catch(e){}const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}return null}
+const within=(p,ms)=>{let h;return Promise.race([p,new Promise((_,no)=>{h=setTimeout(()=>no(new Error("soup-timeout")),ms)})]).finally(()=>clearTimeout(h))};
 async function gem(prompt){
   if(!aiOK)throw{code:"noai"};
   for(let i=mi;i<MODELS.length;i++){
     try{
       const m=F.getGenerativeModel(F.ai,{model:MODELS[i],generationConfig:{temperature:0.2,responseMimeType:"application/json"}});
-      const r=await m.generateContent(prompt);const t=r.response.text();
+      const r=await within(m.generateContent(prompt),i<MODELS.length-1?12000:40000);const t=r.response.text();
       const v=parseJSON(t);if(!v)throw{code:"badjson"};mi=i;return v;
     }catch(e){
       const s=String((e&&(e.message||e.code))||e);
-      if(/404|not found|not supported|NOT_FOUND|quota|429|RESOURCE_EXHAUSTED/i.test(s)&&i<MODELS.length-1)continue;
+      if(/404|not found|not supported|NOT_FOUND|quota|429|RESOURCE_EXHAUSTED|soup-timeout|50[034]|overloaded|UNAVAILABLE/i.test(s)&&i<MODELS.length-1)continue;
       throw{code:/429|quota|RESOURCE_EXHAUSTED/i.test(s)?"rate":/403|PERMISSION|not been used|disabled/i.test(s)?"setup":e.code==="badjson"?"badjson":"other",raw:s};
     }
   }
