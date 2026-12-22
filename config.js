@@ -7,5 +7,5 @@ window.FIREBASE_CONFIG = {
   projectId: "midnight-soup",
   storageBucket: "midnight-soup.firebasestorage.app",
   messagingSenderId: "1052667008092",
-  appId: "1:1052667008092:web:26d9d7c5872bb1407ec29
+  appId: "1:1052667008092:web:26d9d7c5872bb1407ec299",
 };
